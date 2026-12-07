@@ -1,5 +1,13 @@
 /* Locate the four groups of five bubbles using their spacing on the printed card. */
 function locateCard(image, width, height) {
+  return detectBubbleGrid(image, width, height, false)
+    || detectBubbleGrid(image, width, height, true);
+}
+
+function detectBubbleGrid(image, width, height, faintPrint) {
+  // Thin outlines on grayscale copies can have fewer connected dark pixels.
+  const contrast = faintPrint ? .89 : .83;
+  const minimumInk = faintPrint ? .12 : .18;
   const gray = new Uint8Array(width * height);
   for (let i = 0; i < gray.length; i++) {
     gray[i] = (77 * image[4*i] + 150 * image[4*i+1] + 29 * image[4*i+2]) >> 8;
@@ -20,7 +28,7 @@ function locateCard(image, width, height) {
     for (let x = 0; x < width; x++) {
       const left = Math.max(0,x-radius), right = Math.min(width,x+radius+1);
       const avg = (sum[bottom*stride+right]-sum[bottom*stride+left]-sum[top*stride+right]+sum[top*stride+left])/((bottom-top)*(right-left));
-      if (gray[y*width+x] < avg*.83-3) mask[y*width+x] = 1;
+      if (gray[y*width+x] < avg*contrast-3) mask[y*width+x] = 1;
     }
   }
   const dots = [], queue = new Int32Array(mask.length);
@@ -38,7 +46,7 @@ function locateCard(image, width, height) {
       }
     }
     const w=right-left+1,h=bottom-top+1;
-    if(w>=Math.max(5,width/170)&&w<width/15&&h/w>.70&&h/w<1.38&&end>w*h*.18)
+    if(w>=Math.max(5,width/170)&&w<width/15&&h/w>.70&&h/w<1.38&&end>w*h*minimumInk)
       dots.push({x:(left+right)/2,y:(top+bottom)/2,w});
   }
   if (dots.length>1600) return null;
@@ -114,3 +122,4 @@ function locateCard(image, width, height) {
   return [[0,0],[1,0],[1,1],[0,1]].map(([u,v])=>
     [4,5].map(k=>matrix[0][k]+u*matrix[1][k]+v*matrix[2][k]+u*v*matrix[3][k]));
 }
+
